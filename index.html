@@ -236,7 +236,7 @@ async function finish(r){const key=kk(r.rg),a=await dget('agents/'+r.org+'/'+key
 const n=a||{id:r.rg,nome:r.nome,tel:'-',ingresso:ymd(d0()),grad:0,ultima:ymd(d0())};n.aval=null;n.cargo=null;
 await dset('agents/'+r.dst+'/'+key,n);if(a)await dset('agents/'+r.org+'/'+key,null);await dset('req/'+r.id+'/done',1);await logw({tp:'transf',u:r.dst,id:r.rg,nome:r.nome,tx:UN[r.org].n+' → '+UN[r.dst].n})}
 const MAXCG=10,CG={cmd:'Comando de unidade',sub:'Subcomando de unidade'};
-const LT={tempo:'Promoção por tempo',manual:'Promoção manual',aval:'Avaliação',cargo:'Cargo de comando',transf:'Transferência',add:'Agente adicionado',rem:'Agente removido',ingresso:'Ingresso por edital'};
+const LT={tempo:'Promoção por tempo',manual:'Promoção manual',rebaixa:'Rebaixamento',aval:'Avaliação',cargo:'Cargo de comando',transf:'Transferência',add:'Agente adicionado',rem:'Agente removido',ingresso:'Ingresso por edital'};
 function logw(o){const id='L'+Date.now()+Math.floor(Math.random()*1000);return dset('log/'+id,Object.assign({t:Date.now(),by:S==='cmd'?'Comando Geral':S?'Comando '+UN[S].n:'—'},o)).catch(()=>{})}
 function cargoCell(u,k,a){if(S==='cmd')return '<select onchange="setCargo(\''+u+'\',\''+k+'\',this.value)"><option value="">Sem cargo</option><option value="cmd"'+(a.cargo==='cmd'?' selected':'')+'>Comando de unidade</option><option value="sub"'+(a.cargo==='sub'?' selected':'')+'>Subcomando de unidade</option></select>';
 return a.cargo?'<span class="cgb'+(a.cargo==='sub'?' s':'')+'">'+CG[a.cargo]+'</span>':'<span class="hint">—</span>'}
@@ -244,7 +244,13 @@ async function setCargo(u,k,v){if(S!=='cmd')return;const a=await dget('agents/'+
 try{await dset('agents/'+u+'/'+k,a);await logw({tp:'cargo',u:u,id:a.id,nome:a.nome,tx:(de?CG[de]:'Sem cargo')+' → '+(v?CG[v]:'Sem cargo')});toast('Cargo atualizado.')}catch(e){toast('Erro ao salvar.')}render(1)}
 function promo(u,key,a){const g=a.grad;let h=promoT(u,key,a);const mx=S==='cmd'?MAXCG:MAXU;
 if(g<mx)h+='<div class="mn"><select id="mn-'+u+'-'+key+'">'+GR.slice(g+1,mx+1).map((x,i)=>'<option value="'+(g+1+i)+'">'+x+'</option>').join('')+'</select><button class="btn sm amber" onclick="prM(\''+u+'\',\''+key+'\')">Subir manual</button></div>';
+if(g>0&&(S==='cmd'||g<=MAXU))h+='<div class="mn"><select id="dn-'+u+'-'+key+'">'+GR.slice(0,g).map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select><button class="btn sm rd" onclick="rbx(\''+u+'\',\''+key+'\')">Rebaixar</button></div>';
 return h}
+async function rbx(u,key){if(!(S==='cmd'||S===u))return;const sel=$('dn-'+u+'-'+key);if(!sel)return;const to=+sel.value;
+const a=await dget('agents/'+u+'/'+key);if(!a||to>=a.grad||to<0||(S!=='cmd'&&a.grad>MAXU))return;
+if(!(await ask('Rebaixar graduação',a.nome+': '+GR[a.grad]+' → '+GR[to]+'. Confirmar?')))return;
+const de=a.grad;a.grad=to;a.ultima=ymd(d0());a.aval=null;
+try{await dset('agents/'+u+'/'+key,a);await logw({tp:'rebaixa',u:u,id:a.id,nome:a.nome,tx:GR[de]+' → '+GR[to]});toast('Graduação rebaixada.')}catch(e){toast('Erro ao salvar.')}render(1)}
 function promoT(u,key,a){const g=a.grad;if(g>=GR.length-1)return '<span class="hint">Graduação máxima</span>';
 if(g>=MAXCG)return '<span class="hint">Acima do teto de promoção</span>';
 if(g>=MAXU)return S==='cmd'?'<b>Avaliação do Comando Geral</b><br><button class="btn sm" onclick="pr(\''+u+'\',\''+key+'\',\'ok\')">Promover para '+GR[g+1]+'</button>':'<span class="hint">Avaliação do Comando Geral</span>';
